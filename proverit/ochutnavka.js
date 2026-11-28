@@ -168,7 +168,24 @@ function ochutnavkaOkoli(dum, rodinny, obec) {
   })();
   const hluk = (async () => {
     const [lden, ln] = await Promise.all([ochHlukMzd(dum, "Ldvn"), ochHlukMzd(dum, "Ln")]);
-    if (!lden && !ln) return radek("Hluk", "zelena", "Mimo hlavní silnice, železnice a letiště, pro které hlukové mapy existují; místní provoz ověřte při prohlídce.");
+    if (!lden && !ln) {
+      // Bez hlukové mapy rozhoduje vzdálenost ze ZABAGED (stejně jako report, Petr 28. 11. 2026): „Ověřit“ u dálnice
+      // do 300 m, silnice I. třídy do 50 m a trati do 60 m – mapa slabší silnice a tratě nepokrývá.
+      const [silnice, trate] = await Promise.all([
+        ochPrvky(`${OCH.ZABAGED}/79`, dum, { vzdalenost: 300, pole: "typsil_k,silnice", geometrie: true,
+          where: "typsil_k LIKE 'D%' OR typsil_k LIKE 'M%' OR typsil_k LIKE 'S1%'" }).catch(() => []),
+        ochPrvky(`${OCH.ZABAGED}/75`, dum, { vzdalenost: 60, pole: "OBJECTID", geometrie: true }).catch(() => [])]);
+      const blizke = silnice.filter((f) => f.geometry).map((f) => {
+        const typ = String(f.attributes.typsil_k || ""), d = Math.round(ochVzdalenost(dum, f.geometry));
+        const nazev = typ.startsWith("S1") ? "silnice I. třídy" : typ.startsWith("D") ? "dálnice" : "silnice pro motorová vozidla";
+        const cislo = (String(f.attributes.silnice || "").match(/\d+/) || [""])[0];
+        return { d, popis: `${nazev}${cislo ? " " + cislo : ""}`, limit: typ.startsWith("S1") ? 50 : 300 };
+      }).filter((x) => x.d <= x.limit).sort((a, b) => a.d - b.d);
+      const trat = trate.filter((f) => f.geometry).map((f) => Math.round(ochVzdalenost(dum, f.geometry))).sort((a, b) => a - b)[0];
+      const duvody = [...(blizke[0] ? [`${blizke[0].popis} ${blizke[0].d} m`] : []), ...(trat != null ? [`železniční trať ${trat} m`] : [])];
+      if (duvody.length) return radek("Hluk", "oranzova", `Hluková mapa tu není (mapují se jen nejvytíženější silnice a tratě), ale blízko domu je ${duvody.join(" a ")} – hluk tam bývá nad doporučením WHO; ověřte při prohlídce.`);
+      return radek("Hluk", "zelena", "Mimo hlavní silnice, železnice a letiště, pro které hlukové mapy existují; místní provoz ověřte při prohlídce.");
+    }
     const b = ochBarvaHluku(lden, ln);
     return radek("Hluk", b, `U nejhlučnější fasády celodenní průměr ${ochPasmo(lden)}, v noci ${ochPasmo(ln)}` + (b !== "zelena" ? " – nad doporučením WHO." : "."));
   })();
@@ -219,11 +236,27 @@ function ochutnavkaOblasti(dum, rodinny = true, oblast = "praha", obec = "") {
     return radek("Hluk", b, `U nejhlučnější fasády celodenní průměr ${ochPasmo(lden)}, v noci ${ochPasmo(ln)}` + (b !== "zelena" ? " – nad doporučením WHO." : "."));
   })();
   const radon = (async () => {
-    const f = (await ochVolej(`${OCH.RADON}/1/query`, { where: "1=1", outFields: "radon_idx,radon_popis", returnGeometry: false,
-      geometry: JSON.stringify({ x: stred[0], y: stred[1], spatialReference: { wkid: 5514 } }), geometryType: "esriGeometryPoint",
-      inSR: 5514, spatialRel: "esriSpatialRelIntersects" })).features || [];
-    if (!f.length) return radek("Radon", "seda", "Mapa radonu pro tento bod nemá údaj.");
-    const a = f[0].attributes, idx = a.radon_idx;
+    let a;
+    try {
+      // Kratší limit (4 s), ať při výpadku ČGS zbude čas na zálohu na našem serveru.
+      const f = (await ochVolej(`${OCH.RADON}/1/query`, { where: "1=1", outFields: "radon_idx,radon_popis", returnGeometry: false,
+        geometry: JSON.stringify({ x: stred[0], y: stred[1], spatialReference: { wkid: 5514 } }), geometryType: "esriGeometryPoint",
+        inSR: 5514, spatialRel: "esriSpatialRelIntersects" }, 4000)).features || [];
+      if (!f.length) return radek("Radon", "seda", "Mapa radonu pro tento bod nemá údaj.");
+      a = f[0].attributes;
+    } catch (e) {
+      // Výpadek ČGS (28. 11. 2026 celý mapy.geology.cz): místní kopie mapy na našem serveru (nastroje/radon_zaloha.py).
+      const api = window.OBJEDNAVKY?.api;
+      if (!api || api.startsWith("/")) throw e;
+      const ctrl = new AbortController(); const t = setTimeout(() => ctrl.abort(), Math.max(800, OCH_KONEC - performance.now()));
+      try {
+        const r = await fetch(`${api}/radon?x=${stred[0].toFixed(1)}&y=${stred[1].toFixed(1)}`, { signal: ctrl.signal });
+        if (!r.ok) throw e;
+        a = await r.json();
+      } finally { clearTimeout(t); }
+      if (a.radon_idx == null) return radek("Radon", "seda", "Mapa radonu pro tento bod nemá údaj.");
+    }
+    const idx = a.radon_idx;
     const b = ochRadonBarva(idx, rodinny);
     return radek("Radon", b, `Radonový index podloží ${a.radon_popis || idx} (${idx} ze 3)` +
       (b === "oranzova" ? "; doporučujeme radon v domě změřit." : "; o domě rozhodne měření."));
@@ -324,8 +357,9 @@ function ochutnavkaOblasti(dum, rodinny = true, oblast = "praha", obec = "") {
   const PORADI = { cervena: 0, oranzova: 1, seda: 2, zelena: 3, info: 4 };
   const povodneRadon = Promise.allSettled([pov, radon]).then(([pv, rd]) => {
     const casti = [pv.status === "fulfilled" ? pv.value : { barva: "seda", text: "Mapa záplav teď neodpověděla; ověříme v Prověrce." },
-      rd.status === "fulfilled" ? rd.value : { barva: "seda", text: "Mapa radonu teď neodpověděla." }];
-    const barva = casti.map((c) => c.barva).sort((a, b) => PORADI[a] - PORADI[b])[0];
+      rd.status === "fulfilled" ? rd.value : { barva: "seda", text: "Mapa radonu teď neodpověděla; ověříme v Prověrce." }];
+    // Nezjištěný radon (výpadek mapy, bod bez údaje) nezešedí celý řádek: barvu dají povodně (Petr 28. 11. 2026).
+    const barva = (casti.filter((c) => c.barva !== "seda").map((c) => c.barva).sort((a, b) => PORADI[a] - PORADI[b])[0]) || "seda";
     return radek("Povodně a radon", barva, `Povodně: ${casti[0].text.replace(/^./, (c) => c.toLowerCase())} Radon: ${casti[1].text.replace(/^Radonový index/, "index").replace(/^./, (c) => c.toLowerCase())}`);
   });
   return { "Povodně a radon": povodneRadon, "Hluk": hl, "Územní plán": pl, "Rizika v okolí": ok, "Vybavenost": vybavenost, "Plánované stavby": st };
@@ -384,6 +418,7 @@ async function ochutnavka(soKod, cil, { start = performance.now(), obrys: znamy,
     const pocty = ["cervena", "oranzova", "zelena", "seda"].map((k) => [k, vsechny.filter((x) => x.barva === k).length]).filter(([, n]) => n);
     cil.querySelector(".shrnuti").textContent = pocty.map(([k, n]) => `${n}×\u00a0${OCH_STAV[k].toLowerCase().replace(" ", "\u00a0")}`).join(" · ");
     ochEmail(cil, vsechny, adresa);
+    ochZpetna(cil, vsechny, adresa);
     cil.dispatchEvent(new CustomEvent("ochutnavka-hotovo", { detail: { oblasti: vsechny, ms: Math.round(performance.now() - start) }, bubbles: true }));
   } catch (e) {
     cil.innerHTML = `<p class="poznamka">Přehled se teď nepodařilo načíst (${esc(e.message)}). Zkuste to prosím za chvíli znovu.</p>`;
@@ -392,6 +427,46 @@ async function ochutnavka(soKod, cil, { start = performance.now(), obrys: znamy,
   }
 }
 
+
+// ---------- zpětná vazba k přehledu (Petr 28. 11. 2026: známí testují web mimo Prahu) ----------
+// Text jde e-mailem provozovateli spolu s adresou a řádky přehledu; nic se neukládá. E-mail pro odpověď je nepovinný.
+function ochZpetna(cil, oblasti, adresa) {
+  const api = window.OBJEDNAVKY?.api;
+  if (!api || api.startsWith("/") || cil.querySelector(".och-zpetna")) return;
+  cil.querySelector(".ochutnavka").insertAdjacentHTML("beforeend", `
+    <details class="och-zpetna">
+      <summary>Nesedí vám něco v přehledu? Napište nám</summary>
+      <form novalidate>
+        <label for="och-zpetna-text">Co nesedí nebo co by se hodilo</label>
+        <textarea id="och-zpetna-text" name="text" rows="3" maxlength="1500" placeholder="Např. špatně určený dům, chybějící obchod, nesrozumitelný text…"></textarea>
+        <label for="och-zpetna-email">E-mail pro odpověď <span>(nepovinné)</span></label>
+        <div class="och-email-radek"><input id="och-zpetna-email" name="email" type="email" autocomplete="email" inputmode="email" placeholder="vas@email.cz">
+          <button type="submit">Odeslat</button></div>
+        <input type="text" name="web" tabindex="-1" autocomplete="off" class="skryte" aria-hidden="true">
+        <p class="och-email-stav" role="status"></p>
+      </form>
+    </details>`);
+  const f = cil.querySelector(".och-zpetna form"), stav = f.querySelector(".och-email-stav");
+  f.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const text = f.text.value.trim(), email = f.email.value.trim();
+    if (text.length < 3) { stav.textContent = "Napište prosím, co nesedí."; return; }
+    if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) { stav.textContent = "E-mail má tvar jmeno@example.cz (nebo ho nechte prázdný)."; return; }
+    const tl = f.querySelector("button"); tl.disabled = true; stav.textContent = "Posíláme…";
+    try {
+      const r = await fetch(`${api}/zpetna-vazba`, { method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ text, email: email || null, adresa, web: f.web.value || null,
+          oblasti: oblasti.map(({ oblast, barva, text }) => ({ oblast, barva, text })) }) });
+      const d = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(typeof d.detail === "string" ? d.detail : "Zprávu se nepodařilo odeslat, napište prosím na info@predkoupi.cz.");
+      stav.textContent = "Děkujeme, zpráva odešla." + (email ? " Odpovíme na váš e-mail." : "");
+      f.text.value = ""; tl.disabled = false;
+      window.mer?.("zpetna_vazba");
+    } catch (err) {
+      stav.textContent = err.message; tl.disabled = false;
+    }
+  });
+}
 
 // ---------- přehled e-mailem (Petr 21. 11. 2026) ----------
 // Bez AI: server vloží hotové řádky přehledu do e-mailu. Souhlas s tipy je zvlášť a nezaškrtnutý; bez něj se e-mail neukládá.
