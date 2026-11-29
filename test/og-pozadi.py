@@ -29,6 +29,7 @@ POZADI = {
     "vecne-bremeno": ((14.6625, 50.0915, 14.667, 50.0934), [(RUIAN, "show:5", 0.9)]),          # Klánovice zblízka: parcely, cesty
     "kontrola-bytu": ((14.430, 50.073, 14.446, 50.083), []),                                  # Vinohrady, bloky
     "vypis-z-katastru": ((14.4335, 50.0735, 14.4415, 50.0785), [(RUIAN, "show:5,3", 0.9)]),   # Vinohrady, katastrální mapa
+    "exekuce-insolvence": ((16.5700, 49.2040, 16.5800, 49.2090), [(RUIAN, "show:5,3", 0.9)]),  # Brno-Žabovřesky, katastrální mapa (celá ČR)
 }
 
 
