@@ -158,17 +158,53 @@ async function ochHlukMzd(dum, ukazatel) {
 // Mimo Prahu (celá ČR od 28. 11. 2026): stejné řádky jako v Praze, ale z celostátních map; územní plán obce neověřujeme (Petr 21. 11. 2026).
 function ochutnavkaOkoli(dum, rodinny, obec) {
   const radek = (oblast, barva, text) => ({ oblast, barva, stav: OCH_STAV[barva], text });
+  // Historické povodně (rozlivy DIBAVOD a ČSÚ 2024 z kopie na našem serveru, 29. 11. 2026): jen když zasáhly dům;
+  // výpadek nebo chybějící kopie řádek nezmění. Rozliv nezohledňuje pozdější ochranu → nanejvýš „Ověřit“.
+  const historie = (async () => {
+    const api = window.OBJEDNAVKY?.api;
+    if (!api || api.startsWith("/")) return [];
+    const [x, y] = ochStred(dum);
+    const ctrl = new AbortController(); const t = setTimeout(() => ctrl.abort(), Math.min(5000, Math.max(800, OCH_KONEC - performance.now())));
+    try {
+      const r = await fetch(`${api}/povodne-historie?x=${x.toFixed(1)}&y=${y.toFixed(1)}`, { signal: ctrl.signal });
+      const d = r.ok ? await r.json() : null;
+      return Array.isArray(d?.povodne) ? d.povodne : [];
+    } catch (e) { return []; } finally { clearTimeout(t); }
+  })();
   const povodne = (async () => {
-    const [d100, d20, d5, akt, d500] = await Promise.all([13, 14, 15, 11, 12].map((v) => ochVzdalenostKVrstve(`${OCH.VUV}/${v}`, dum, 300)));
-    if (akt === 0 || d5 === 0 || d20 === 0) return radek("Povodně", "cervena", "Dům leží v záplavovém území častých povodní (aktivní zóna nebo 5–20letá voda).");
-    if (d100 === 0) return radek("Povodně", "cervena", "Dům leží v záplavovém území stoleté vody.");
-    if (d500 === 0) return radek("Povodně", "oranzova", "Dům je mimo stoletou vodu, ale v rozlivu 500leté vody" + (d100 ? ` (stoletá voda ${Math.round(d100)} m).` : "."));
-    if (d100 !== null && d100 <= 50) return radek("Povodně", "oranzova", `Hranice stoleté vody ${Math.round(d100)} m od domu; výšku domu nad hladinou ověříme v Prověrce.`);
+    const [[d100, d20, d5, akt, d500], hist] = await Promise.all([
+      Promise.all([13, 14, 15, 11, 12].map((v) => ochVzdalenostKVrstve(`${OCH.VUV}/${v}`, dum, 300))), historie]);
+    // „při povodni 1997“ / „při povodních 1997, 2002 a 2013“
+    const seznam = [...new Set(hist.map((p) => p.rok).filter(Boolean))].sort();
+    const roky = seznam.length > 1 ? `${seznam.slice(0, -1).join(", ")} a ${seznam.at(-1)}` : (seznam[0] ? String(seznam[0]) : "");
+    const povodni = seznam.length > 1 ? "povodních" : "povodni";
+    const voda = roky ? ` Podle mapy rozlivů tu byla voda i při ${povodni} ${roky}.` : "";
+    if (akt === 0 || d5 === 0 || d20 === 0) return radek("Povodně", "cervena", "Dům leží v záplavovém území častých povodní (aktivní zóna nebo 5–20letá voda)." + voda);
+    if (d100 === 0) return radek("Povodně", "cervena", "Dům leží v záplavovém území stoleté vody." + voda);
+    if (d500 === 0) return radek("Povodně", "oranzova", "Dům je mimo stoletou vodu, ale v rozlivu 500leté vody" + (d100 ? ` (stoletá voda ${Math.round(d100)} m).` : ".") + voda);
+    if (d100 !== null && d100 <= 50) return radek("Povodně", "oranzova", `Hranice stoleté vody ${Math.round(d100)} m od domu; výšku domu nad hladinou ověříme v Prověrce.` + voda);
+    if (roky) return radek("Povodně", "oranzova", `Dům je mimo stanovené záplavové území, ale při ${povodni} ` + roky +
+      " sem podle mapy rozlivů došla voda (orientační; pozdější protipovodňová opatření mapa nezná). Ověříme v Prověrce.");
     return radek("Povodně", "zelena", "Mimo stanovené záplavové území" + (d100 ? `, hranice stoleté vody ${Math.round(d100)} m od domu.` : ", hranice dál než 300 m."));
+  })();
+  // Provoz ze sčítání dopravy ŘSD 2025 (kopie na našem serveru, 29. 11. 2026): jen tam, kde hluková mapa údaj nemá.
+  const provoz = (async () => {
+    const api = window.OBJEDNAVKY?.api;
+    if (!api || api.startsWith("/")) return [];
+    const [x, y] = ochStred(dum);
+    const ctrl = new AbortController(); const t = setTimeout(() => ctrl.abort(), Math.min(5000, Math.max(800, OCH_KONEC - performance.now())));
+    try {
+      const r = await fetch(`${api}/doprava?x=${x.toFixed(1)}&y=${y.toFixed(1)}`, { signal: ctrl.signal });
+      const d = r.ok ? await r.json() : null;
+      return Array.isArray(d?.silnice) ? d.silnice : [];
+    } catch (e) { return []; } finally { clearTimeout(t); }
   })();
   const hluk = (async () => {
     const [lden, ln] = await Promise.all([ochHlukMzd(dum, "Ldvn"), ochHlukMzd(dum, "Ln")]);
     if (!lden && !ln) {
+      const scitane = await provoz;
+      const overit = scitane.find((s) => s.overit);
+      const sProvozem = scitane.length ? ` Podle sčítání ŘSD 2025: ${(overit || scitane[0]).popis}.` : "";
       // Bez hlukové mapy rozhoduje vzdálenost ze ZABAGED (stejně jako report, Petr 28. 11. 2026): „Ověřit“ u dálnice
       // do 300 m, silnice I. třídy do 50 m a trati do 60 m – mapa slabší silnice a tratě nepokrývá.
       const [silnice, trate] = await Promise.all([
@@ -183,14 +219,40 @@ function ochutnavkaOkoli(dum, rodinny, obec) {
       }).filter((x) => x.d <= x.limit).sort((a, b) => a.d - b.d);
       const trat = trate.filter((f) => f.geometry).map((f) => Math.round(ochVzdalenost(dum, f.geometry))).sort((a, b) => a - b)[0];
       const duvody = [...(blizke[0] ? [`${blizke[0].popis} ${blizke[0].d} m`] : []), ...(trat != null ? [`železniční trať ${trat} m`] : [])];
-      if (duvody.length) return radek("Hluk", "oranzova", `Hluková mapa tu není (mapují se jen nejvytíženější silnice a tratě), ale blízko domu je ${duvody.join(" a ")} – hluk tam bývá nad doporučením WHO; ověřte při prohlídce.`);
-      return radek("Hluk", "zelena", "Mimo hlavní silnice, železnice a letiště, pro které hlukové mapy existují; místní provoz ověřte při prohlídce.");
+      if (duvody.length) return radek("Hluk", "oranzova", `Hluková mapa tu není (mapují se jen nejvytíženější silnice a tratě), ale blízko domu je ${duvody.join(" a ")} – hluk tam bývá nad doporučením WHO; ověřte při prohlídce.` + sProvozem);
+      if (overit) return radek("Hluk", "oranzova", `Hluková mapa tu není (mapují se jen nejvytíženější silnice a tratě), ale podle sčítání ŘSD 2025 je blízko domu ${overit.popis} – při takovém provozu bývá hluk nad doporučením WHO (hrubý odhad); ověřte při prohlídce.`);
+      return radek("Hluk", "zelena", "Mimo hlavní silnice, železnice a letiště, pro které hlukové mapy existují; místní provoz ověřte při prohlídce." + sProvozem);
     }
     const b = ochBarvaHluku(lden, ln);
     return radek("Hluk", b, `U nejhlučnější fasády celodenní průměr ${ochPasmo(lden)}, v noci ${ochPasmo(ln)}` + (b !== "zelena" ? " – nad doporučením WHO." : "."));
   })();
-  const plan = Promise.resolve(radek("Územní plán", "seda",
-    `Územní plán obce${obec ? " " + obec : ""} v přehledu neprověřujeme – platný plán najdete na webu obce nebo v Národním geoportálu územního plánování.`));
+  // Typ plochy z mozaiky územních plánů kraje (kopie na našem serveru, 29. 11. 2026; Vysočina, Ústecký a Karlovarský kraj). Jinde a při
+  // výpadku dosavadní šedý řádek. Zeleně jen dům na ploše bydlení, smíšené obytné nebo rekreace ve stavu bez rušivého
+  // návrhu do 100 m (výroba, doprava, technická infrastruktura…).
+  const plan = (async () => {
+    const sedy = radek("Územní plán", "seda",
+      `Územní plán obce${obec ? " " + obec : ""} v přehledu neprověřujeme – platný plán najdete na webu obce nebo v Národním geoportálu územního plánování.`);
+    const api = window.OBJEDNAVKY?.api;
+    if (!api || api.startsWith("/")) return sedy;
+    const [x, y] = ochStred(dum);
+    const ctrl = new AbortController(); const t = setTimeout(() => ctrl.abort(), Math.min(5000, Math.max(800, OCH_KONEC - performance.now())));
+    let d;
+    try {
+      const r = await fetch(`${api}/plocha?x=${x.toFixed(1)}&y=${y.toFixed(1)}`, { signal: ctrl.signal });
+      if (!r.ok) return sedy;
+      d = await r.json();
+    } catch (e) { return sedy; } finally { clearTimeout(t); }
+    const pod = Array.isArray(d.pod_domem) ? d.pod_domem : [], navrhy = Array.isArray(d.navrhy) ? d.navrhy : [];
+    if (!pod.length) return sedy;
+    const obytna = ["plochy bydlení", "plochy smíšené obytné", "plochy rekreace"].includes(pod[0].skupina) && pod[0].stav === "stav"
+      && !pod[0].stare_udaje;   // Ústecký a Karlovarský kraj: údaje obce před rokem 2022 → nikdy zeleně
+    const rusive = navrhy.filter((n) => n.rusiva);
+    const navrh = rusive[0] || navrhy[0];
+    const okoli = navrh ? `; ${navrh.vzdalenost_m} m od domu je navržena plocha ${navrh.popis}` : "";
+    return radek("Územní plán", obytna && !rusive.length ? "zelena" : "oranzova",
+      `Podle ${pod[0].stare_udaje ? "podkladů" : "mozaiky územních plánů"} kraje leží dům na ploše ${pod[0].popis}${okoli}. ` +
+      (pod[0].stare_udaje ? "Údaje obce jsou starší, platný územní plán obce ověříme v Prověrce." : "Platný územní plán obce ověříme v Prověrce."));
+  })();
   const okoli = (async () => {
     const [vedeni, arealy] = await Promise.all([ochPrvky(`${OCH.ZABAGED}/88`, dum, { vzdalenost: 300, pole: "napeti", geometrie: true }).catch(() => []),
       ochPrvky(`${OCH.ZABAGED}/114`, dum, { vzdalenost: 500, pole: "typzast_k", geometrie: true }).catch(() => [])]);
@@ -204,7 +266,36 @@ function ochutnavkaOkoli(dum, rodinny, obec) {
     }
     return radek("Rizika v okolí", barva, nalezy.length ? `V okolí: ${[...new Set(nalezy)].join("; ")}.` : "Bez průmyslu, čistírny, střelnice či vedení velmi vysokého napětí v blízkosti.");
   })();
-  const stavby = Promise.resolve(radek("Plánované stavby", "seda", "Záměry kraje a obce v přehledu neprověřujeme; posudky vlivu na okolí (EIA) prověříme v Prověrce."));
+  // Záměry kraje ze zásad územního rozvoje (ZÚR) do 500 m: kopie ploch a koridorů všech krajů na našem serveru
+  // (nastroje/zur.py, 29. 11. 2026), Středočeský kraj živě. Barvy jako v reportu: dům v koridoru nebo okraj do 200 m
+  // → „Ověřit“, dál jen informace. „Nic do 500 m“ smí zaznít, jen když server prověřil všechny kraje do 500 m (pokryto).
+  const stavby = (async () => {
+    const sedy = radek("Plánované stavby", "seda", "Záměry kraje se teď nepodařilo ověřit; záměry kraje i obce a posudky vlivu na okolí (EIA) prověříme v Prověrce.");
+    const api = window.OBJEDNAVKY?.api;
+    if (!api || api.startsWith("/")) return sedy;
+    const [x, y] = ochStred(dum);
+    const ctrl = new AbortController(); const t = setTimeout(() => ctrl.abort(), Math.min(8000, Math.max(800, OCH_KONEC - performance.now())));
+    let d;
+    try {
+      const r = await fetch(`${api}/zamery?x=${x.toFixed(1)}&y=${y.toFixed(1)}`, { signal: ctrl.signal });
+      if (!r.ok) return sedy;
+      d = await r.json();
+    } catch (e) { return sedy; } finally { clearTimeout(t); }
+    const z = Array.isArray(d.prvky) ? d.prvky : [];
+    if (!z.length) return d.pokryto
+      ? radek("Plánované stavby", "zelena", "Zásady územního rozvoje kraje do 500 m od domu nevymezují žádnou plánovanou silnici, železnici, vedení ani jiný záměr kraje. Záměry obce a posudky vlivu na okolí (EIA) prověříme v Prověrce.")
+      : sedy;
+    const kde = (p) => p.v_koridoru ? "dům leží v ploše nebo koridoru" : p.vzdalenost_m != null ? `cca ${p.vzdalenost_m} m od domu`
+      : p.do_m === 200 ? "do 200 m od domu" : "200–500 m od domu";
+    const blizko = (p) => p.v_koridoru || (p.vzdalenost_m ?? p.do_m ?? 1e9) <= 200;
+    const popis = (p) => `${p.druh === "územní rezerva" ? "územní rezerva – " : ""}${p.popis}${p.oznaceni ? ` (${p.oznaceni})` : ""}, ${kde(p)}`;
+    const pocet = Math.max(z.length, d.pocet || 0);   // server posílá nejvýš 6 nejbližších
+    const dalsi = pocet > 2 ? ` a ${pocet - 2} další` : "";
+    const oranz = z.some(blizko);
+    return radek("Plánované stavby", oranz ? "oranzova" : "info",
+      `Zásady územního rozvoje kraje vymezují do 500 m od domu: ${z.slice(0, 2).map(popis).join("; ")}${dalsi}. Přesnou trasu určí územní plán obce nebo projekt` +
+      (oranz ? "; podrobně ověříme v Prověrce." : ". Záměry obce a posudky EIA prověříme v Prověrce."));
+  })();
   return { povodne, hluk, plan, okoli, stavby };
 }
 
