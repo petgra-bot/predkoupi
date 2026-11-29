@@ -31,6 +31,7 @@ POZADI = {
     "kontrola-bytu": ((14.430, 50.073, 14.446, 50.083), []),                                  # Vinohrady, bloky
     "vypis-z-katastru": ((14.4335, 50.0735, 14.4415, 50.0785), [(RUIAN, "show:5,3", 0.9)]),   # Vinohrady, katastrální mapa
     "uzemni-plan-obce": ((15.555, 49.405, 15.585, 49.4175), [(UPVY, "show:14", 0.6)]),       # Jihlava: plochy z územního plánu (Kraj Vysočina)
+    "exekuce-insolvence": ((16.5700, 49.2040, 16.5800, 49.2090), [(RUIAN, "show:5,3", 0.9)]),  # Brno-Žabovřesky, katastrální mapa (celá ČR)
 }
 
 

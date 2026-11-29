@@ -2,12 +2,13 @@
 // Od 27. 11. 2026 (Petr: „každý post je stejný, nudné“) má každý článek pozadí ze skutečné úřední mapy k tématu:
 // python3 test/og-pozadi.py vytvoří pruvodce/obrazky/pozadi/<článek>.jpg, šestý sloupec = barevnost (1 = mapová vrstva barevně) a zdroj.
 const { chromium } = require('playwright'); const fs = require('fs');
-const D=process.env.NEMO_SABLONA || '../automatic-enigma/nemo/sablona', O='pruvodce/obrazky';
+const D=process.env.NEMO_SABLONA || '../predkoupi-server/nemo/sablona', O='pruvodce/obrazky';
 const f = w => fs.readFileSync(D+'/fonty/montserrat-'+w+'-normal.woff2').toString('base64');
 const font = ['400','600','800'].map(w=>['latin','latin-ext'].map(s=>`@font-face{font-family:M;font-weight:${w};src:url(data:font/woff2;base64,${f(s+'-'+w)})}`).join('')).join('');
 const logo = 'data:image/svg+xml;base64,'+fs.readFileSync(D+'/logo/final/logo-vodorovne-bile.svg').toString('base64');
 const clanky = [
  ['uzemni-plan-obce','Průvodce · územní plán','Územní plán<br>obce','Kde ho najít a co v něm hledat před koupí', 1, 'Územní plán © Kraj Vysočina, ortofoto © ČÚZK'],
+ ['exekuce-insolvence','Průvodce · prodávající','Exekuce<br>a insolvence','Proč na nich koupě může padnout', 0, 'Katastrální mapa a ortofoto © ČÚZK'],
  ['vypis-z-katastru','Průvodce · katastr','Jak číst výpis<br>z katastru','List vlastnictví oddíl po oddílu', 0, 'Katastrální mapa a ortofoto © ČÚZK'],
  ['hlukova-mapa','Průvodce · hluk','Hlukové mapy<br>Prahy','Jak zjistit hluk u bytu před koupí', 1, 'Hluková mapa 2022 © IPR Praha, ortofoto © ČÚZK'],
  ['zaplavova-uzemi','Průvodce · povodně','Záplavová území<br>v Praze','Jak zjistit riziko povodně před koupí', 1, 'Záplavová území VÚV T. G. M., ortofoto © ČÚZK'],
