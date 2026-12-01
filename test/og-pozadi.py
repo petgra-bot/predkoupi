@@ -18,6 +18,7 @@ ORTO = "https://ags.cuzk.gov.cz/arcgis1/rest/services/ORTOFOTO/MapServer/export"
 RUIAN = "https://ags.cuzk.gov.cz/arcgis/rest/services/RUIAN/Prohlizeci_sluzba_nad_daty_RUIAN/MapServer/export"
 ZAPLAVY = "https://gs-pub.praha.eu/arcgis/rest/services/ti/zaplavy/MapServer/export"
 HLUK = "https://gs-pub.praha.eu/arcgis/rest/services/hm/hluk/MapServer/export"
+UPVY = "https://maps.kr-vysocina.cz/pupo_ags/rest/services/UPD_Hlavni_vykres_vse/MapServer/export"  # mozaika územních plánů Kraje Vysočina (14 hlavní výkres – rastr)
 VUV = "https://ags.vuv.cz/arcgis/rest/services/isvs_voda/isvs_voda/MapServer/export"   # záplavová území ČR (13 Q100, 11 aktivní zóna)
 W, H = 1400, 900
 # článek: (výřez WGS84 západ, jih, východ, sever), vrstvy navrch [(služba, vrstvy, průhlednost)]
@@ -29,6 +30,7 @@ POZADI = {
     "vecne-bremeno": ((14.6625, 50.0915, 14.667, 50.0934), [(RUIAN, "show:5", 0.9)]),          # Klánovice zblízka: parcely, cesty
     "kontrola-bytu": ((14.430, 50.073, 14.446, 50.083), []),                                  # Vinohrady, bloky
     "vypis-z-katastru": ((14.4335, 50.0735, 14.4415, 50.0785), [(RUIAN, "show:5,3", 0.9)]),   # Vinohrady, katastrální mapa
+    "uzemni-plan-obce": ((15.555, 49.405, 15.585, 49.4175), [(UPVY, "show:14", 0.6)]),       # Jihlava: plochy z územního plánu (Kraj Vysočina)
     "exekuce-insolvence": ((16.5700, 49.2040, 16.5800, 49.2090), [(RUIAN, "show:5,3", 0.9)]),  # Brno-Žabovřesky, katastrální mapa (celá ČR)
 }
 
