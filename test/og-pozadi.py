@@ -2,7 +2,7 @@
 
 Podklady: ortofoto © ČÚZK, záplavová území VÚV T. G. M., hlukové mapy © IPR Praha / hl. m. Praha (Geoportál Praha), parcely RÚIAN © ČÚZK.
 Výřez: šířka ve stupních ≈ 2,4× výška (poměr obrázku 1400 : 900 na 50° s. š.).
-Výstup pruvodce/obrazky/pozadi/<článek>.jpg (1400×900); test/og-obrazky.js je složí s textem. Nový článek: řádek do POZADI.
+Výstup pruvodce/obrazky/pozadi/<článek>.jpg (2800×1800); test/og-obrazky.js je složí s textem. Nový článek: řádek do POZADI.
 Spuštění: python3 test/og-pozadi.py [článek]
 """
 import io
@@ -20,7 +20,7 @@ ZAPLAVY = "https://gs-pub.praha.eu/arcgis/rest/services/ti/zaplavy/MapServer/exp
 HLUK = "https://gs-pub.praha.eu/arcgis/rest/services/hm/hluk/MapServer/export"
 UPVY = "https://maps.kr-vysocina.cz/pupo_ags/rest/services/UPD_Hlavni_vykres_vse/MapServer/export"  # mozaika územních plánů Kraje Vysočina (14 hlavní výkres – rastr)
 VUV = "https://ags.vuv.cz/arcgis/rest/services/isvs_voda/isvs_voda/MapServer/export"   # záplavová území ČR (13 Q100, 11 aktivní zóna)
-W, H = 1400, 900
+W, H = 2800, 1800   # 2× pro ostrý obrázek 2400×1260 (Petr 4. 12. 2026: náhled na Facebooku byl rozmazaný)
 # článek: (výřez WGS84 západ, jih, východ, sever), vrstvy navrch [(služba, vrstvy, průhlednost)]
 POZADI = {
     "zaplavova-uzemi": ((14.400, 50.108, 14.440, 50.1245), [(VUV, "show:13,11", 0.7)]),       # Troja a Holešovice: stoletá voda, aktivní zóna
@@ -62,7 +62,7 @@ def main():
             o = export(url, bbox, v)
             o.putalpha(o.getchannel("A").point(lambda x: int(x * a)))
             img = Image.alpha_composite(img, o)
-        img.convert("RGB").save(cil / f"{nazev}.jpg", quality=82)
+        img.convert("RGB").save(cil / f"{nazev}.jpg", quality=86)
         print(nazev, "ok")
 
 

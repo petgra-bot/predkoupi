@@ -1,4 +1,4 @@
-// Obrázky pro sdílení článků (og:image, 1200×630) – Petr 19. 11. 2026. Nový článek: přidat řádek do pole clanky a spustit: node test/og-obrazky.js
+// Obrázky pro sdílení článků (og:image, JPEG 2400×1260 = 1200×630 ve 2× rozlišení; Petr 4. 12. 2026: 1200×630 PNG byl na FB rozmazaný). Nový článek: řádek do pole clanky, node test/og-obrazky.js <článek>, v článku og:image <článek>.jpg a 2400×1260.
 // Od 27. 11. 2026 (Petr: „každý post je stejný, nudné“) má každý článek pozadí ze skutečné úřední mapy k tématu:
 // python3 test/og-pozadi.py vytvoří pruvodce/obrazky/pozadi/<článek>.jpg, šestý sloupec = barevnost (1 = mapová vrstva barevně) a zdroj.
 const { chromium } = require('playwright'); const fs = require('fs');
@@ -17,8 +17,10 @@ const clanky = [
  ['kontrola-bytu','Průvodce · byt','Kontrola bytu<br>před koupí','Co prověřit a kde to najdete zdarma', 0, 'Ortofoto © ČÚZK'],
  ['kontrola-domu','Průvodce · rodinný dům','Kontrola domu<br>před koupí','Co prověřit a kde to najdete zdarma', 0, 'Parcely a ortofoto © ČÚZK'],
 ];
-(async()=>{ const b=await chromium.launch(); const p=await b.newPage({viewport:{width:1200,height:630}});
+(async()=>{ const b=await chromium.launch(); const p=await b.newPage({viewport:{width:1200,height:630},deviceScaleFactor:2});
+ const jen=process.argv.slice(2);
  for (const [s,stitek,nadpis,pod,barevne,zdroj] of clanky) {
+  if (jen.length && !jen.includes(s)) continue;
   const poz = O+'/pozadi/'+s+'.jpg', bg = fs.existsSync(poz) ? 'data:image/jpeg;base64,'+fs.readFileSync(poz).toString('base64') : '';
   // Mapa vpravo: bez barev do modra (mix-blend luminosity), mapové vrstvy povodní a hluku napůl barevně; vlevo plná modrá pod textem.
   await p.setContent('<style>'+font+'*{margin:0;box-sizing:border-box}body{width:1200px;height:630px;overflow:hidden;font-family:M}</style>'+
@@ -30,5 +32,5 @@ const clanky = [
    <div style="position:relative"><div style="font-weight:600;letter-spacing:.18em;font-size:22px;color:#aab0c8;text-transform:uppercase;margin-bottom:20px">${stitek}</div>
    <div style="font-weight:800;font-size:76px;line-height:1.04;text-transform:uppercase;text-shadow:0 2px 24px rgba(20,26,50,.6)">${nadpis}</div>
    <div style="font-size:30px;margin-top:24px;color:#dfe2ec;border-top:2px solid rgba(255,255,255,.25);padding-top:22px;max-width:900px">${pod}</div></div></div>`);
-  await p.waitForTimeout(200); await p.screenshot({path:O+'/'+s+'.png'});
+  await p.waitForTimeout(200); await p.screenshot({path:O+'/'+s+'.jpg', type:'jpeg', quality:88});
  } await b.close(); })();
