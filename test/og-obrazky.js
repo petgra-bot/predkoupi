@@ -2,7 +2,7 @@
 // Od 27. 11. 2026 (Petr: „každý post je stejný, nudné“) má každý článek pozadí ze skutečné úřední mapy k tématu:
 // python3 test/og-pozadi.py vytvoří pruvodce/obrazky/pozadi/<článek>.jpg, šestý sloupec = barevnost (1 = mapová vrstva barevně) a zdroj.
 const { chromium } = require('playwright'); const fs = require('fs');
-const D=process.env.NEMO_SABLONA || '../automatic-enigma/nemo/sablona', O='pruvodce/obrazky';
+const D=process.env.NEMO_SABLONA || '../predkoupi-server/nemo/sablona', O='pruvodce/obrazky';
 const f = w => fs.readFileSync(D+'/fonty/montserrat-'+w+'-normal.woff2').toString('base64');
 const font = ['400','600','800'].map(w=>['latin','latin-ext'].map(s=>`@font-face{font-family:M;font-weight:${w};src:url(data:font/woff2;base64,${f(s+'-'+w)})}`).join('')).join('');
 const logo = 'data:image/svg+xml;base64,'+fs.readFileSync(D+'/logo/final/logo-vodorovne-bile.svg').toString('base64');

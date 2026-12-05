@@ -65,7 +65,7 @@ echo "=================== HOTOVO ==================="
 echo "Paměť: $(free -h | awk '/Mem/{print $2}') + swap $(free -h | awk '/Swap/{print $2}')  | Disk volno: $(df -h / | awk 'NR==2{print $4}')"
 echo "Node $(node -v), Python $(python3 -V | cut -d' ' -f2)"
 echo
-echo "Tento veřejný klíč vložte na GitHubu do repozitáře petgra-bot/automatic-enigma:"
+echo "Tento veřejný klíč vložte na GitHubu do repozitáře petgra-bot/predkoupi-server:"
 echo "Settings → Deploy keys → Add deploy key (název 'server', BEZ zaškrtnutí Allow write access):"
 echo
 cat /home/nemo/.ssh/github_deploy.pub

@@ -4,8 +4,8 @@
 #   curl -fsSL "https://raw.githubusercontent.com/petgra-bot/predkoupi/main/server/rozdeleni.sh" | bash
 #   (nová verze z testovací větve: …/predkoupi/test/server/rozdeleni.sh)
 #
-#   ostrá:     /home/nemo/app       větev nemo-ostra                 port 8100  https://api.predkoupi.cz        web predkoupi.cz
-#   testovací: /home/nemo/app-test  větev claude/kind-davinci-ue2jrk port 8101  https://api.predkoupi.cz/test   web proverka.gratzer.cz
+#   ostrá:     /home/nemo/app       větev ostra (predkoupi-server) port 8100  https://api.predkoupi.cz        web predkoupi.cz
+#   testovací: /home/nemo/app-test  větev main  (predkoupi-server) port 8101  https://api.predkoupi.cz/test   web proverka.gratzer.cz
 #
 # Obě sdílejí klíče (klice.env), knihovny (venv) a staženou dokumentaci EIA; databáze objednávek, výpisy a reporty
 # má každá vlastní. Testovací čísluje objednávky „T2026-…“. Comgate posílá oznámení jen na ostrou adresu; ostrá
@@ -13,15 +13,17 @@
 set -euo pipefail
 [ "$(id -u)" = 0 ] || { echo "Spusťte jako root."; exit 1; }
 PY=/home/nemo/venv/bin/python
-OSTRA=/home/nemo/app;      V_OSTRA="nemo-ostra"
-TEST=/home/nemo/app-test;  V_TEST="claude/kind-davinci-ue2jrk"
-REPO="git@github.com:petgra-bot/automatic-enigma.git"
+OSTRA=/home/nemo/app;      V_OSTRA="ostra"
+TEST=/home/nemo/app-test;  V_TEST="main"
+REPO="git@github.com:petgra-bot/predkoupi-server.git"
 CFG=/home/nemo/.config/nemo
 export DEBIAN_FRONTEND=noninteractive
 
 echo "== 1/6 Ostrá instance na větev $V_OSTRA"
 # Klon byl jen pro jednu větev (git clone --branch): přidat ostrou větev do sledovaných, jinak ji fetch nestáhne.
-sudo -H -u nemo git -C "$OSTRA" remote set-branches --add origin "$V_OSTRA"
+# Od 5. 12. 2026 je kód serveru v repozitáři predkoupi-server (dřív automatic-enigma/nemo): adresa a větve se přepnou.
+sudo -H -u nemo git -C "$OSTRA" remote set-url origin "$REPO"
+sudo -H -u nemo git -C "$OSTRA" remote set-branches origin "$V_OSTRA"
 sudo -H -u nemo git -C "$OSTRA" fetch -q origin "+refs/heads/$V_OSTRA:refs/remotes/origin/$V_OSTRA"
 sudo -H -u nemo git -C "$OSTRA" checkout -q -B "$V_OSTRA" "origin/$V_OSTRA"
 sudo -H -u nemo git -C "$OSTRA" reset -q --hard "origin/$V_OSTRA"
@@ -29,7 +31,11 @@ echo "Ostrá: $(sudo -u nemo git -C "$OSTRA" log --oneline -1)"
 
 echo "== 2/6 Testovací instance ($TEST, větev $V_TEST)"
 if [ -d "$TEST/.git" ]; then
-  sudo -H -u nemo git -C "$TEST" fetch -q origin "$V_TEST" && sudo -H -u nemo git -C "$TEST" reset -q --hard "origin/$V_TEST"
+  sudo -H -u nemo git -C "$TEST" remote set-url origin "$REPO"
+  sudo -H -u nemo git -C "$TEST" remote set-branches origin "$V_TEST"
+  sudo -H -u nemo git -C "$TEST" fetch -q origin "+refs/heads/$V_TEST:refs/remotes/origin/$V_TEST"
+  sudo -H -u nemo git -C "$TEST" checkout -q -B "$V_TEST" "origin/$V_TEST"
+  sudo -H -u nemo git -C "$TEST" reset -q --hard "origin/$V_TEST"
 else
   sudo -H -u nemo git clone -q --depth 50 --branch "$V_TEST" "$REPO" "$TEST"
 fi
@@ -102,8 +108,8 @@ aktualizuj() {  # $1 složka, $2 větev, $3 služba API
   systemctl is-enabled -q "$3" 2>/dev/null && systemctl restart "$3"
   echo "$3: aktualizováno na $(sudo -u nemo git log --oneline -1)"
 }
-aktualizuj /home/nemo/app nemo-ostra nemo-api
-[ -d /home/nemo/app-test/.git ] && aktualizuj /home/nemo/app-test claude/kind-davinci-ue2jrk nemo-api-test
+aktualizuj /home/nemo/app ostra nemo-api
+[ -d /home/nemo/app-test/.git ] && aktualizuj /home/nemo/app-test main nemo-api-test
 exit 0
 S
 chmod 755 /usr/local/bin/nemo-aktualizace
