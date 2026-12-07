@@ -32,6 +32,7 @@ POZADI = {
     "vypis-z-katastru": ((14.4335, 50.0735, 14.4415, 50.0785), [(RUIAN, "show:5,3", 0.9)]),   # Vinohrady, katastrální mapa
     "uzemni-plan-obce": ((15.555, 49.405, 15.585, 49.4175), [(UPVY, "show:14", 0.6)]),       # Jihlava: plochy z územního plánu (Kraj Vysočina)
     "exekuce-insolvence": ((16.5700, 49.2040, 16.5800, 49.2090), [(RUIAN, "show:5,3", 0.9)]),  # Brno-Žabovřesky, katastrální mapa (celá ČR)
+    "zaplavova-uzemi-cr": ((17.695, 50.082, 17.725, 50.0945), [(VUV, "show:13,11", 0.7)]),     # Krnov, řeka Opava (povodeň 2024): stoletá voda, aktivní zóna
 }
 
 
