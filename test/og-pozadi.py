@@ -1,6 +1,6 @@
 """Pozadí obrázků pro sdílení článků ze skutečných úředních map (Petr 27. 11. 2026: každý obrázek jiný, podle tématu).
 
-Podklady: ortofoto © ČÚZK, záplavová území VÚV T. G. M., hlukové mapy © IPR Praha / hl. m. Praha (Geoportál Praha), parcely RÚIAN © ČÚZK.
+Podklady: ortofoto © ČÚZK, záplavová území VÚV T. G. M., hlukové mapy © IPR Praha / hl. m. Praha (Geoportál Praha) a Hluková mapa 2022 © MZd, parcely RÚIAN © ČÚZK.
 Výřez: šířka ve stupních ≈ 2,4× výška (poměr obrázku 1400 : 900 na 50° s. š.).
 Výstup pruvodce/obrazky/pozadi/<článek>.jpg (2800×1800); test/og-obrazky.js je složí s textem. Nový článek: řádek do POZADI.
 Spuštění: python3 test/og-pozadi.py [článek]
@@ -20,6 +20,7 @@ ZAPLAVY = "https://gs-pub.praha.eu/arcgis/rest/services/ti/zaplavy/MapServer/exp
 HLUK = "https://gs-pub.praha.eu/arcgis/rest/services/hm/hluk/MapServer/export"
 UPVY = "https://maps.kr-vysocina.cz/pupo_ags/rest/services/UPD_Hlavni_vykres_vse/MapServer/export"  # mozaika územních plánů Kraje Vysočina (14 hlavní výkres – rastr)
 VUV = "https://ags.vuv.cz/arcgis/rest/services/isvs_voda/isvs_voda/MapServer/export"   # záplavová území ČR (13 Q100, 11 aktivní zóna)
+HLUK_CR = "https://geoportal.mzcr.cz/server/rest/services/SHM2022/Silnice_Ldvn/ImageServer/exportImage"   # hluková mapa 2022 MZd, hlavní silnice v celé ČR (rastr, bez vrstev)
 W, H = 2800, 1800   # 2× pro ostrý obrázek 2400×1260 (Petr 4. 12. 2026: náhled na Facebooku byl rozmazaný)
 # článek: (výřez WGS84 západ, jih, východ, sever), vrstvy navrch [(služba, vrstvy, průhlednost)]
 POZADI = {
@@ -33,6 +34,7 @@ POZADI = {
     "uzemni-plan-obce": ((15.555, 49.405, 15.585, 49.4175), [(UPVY, "show:14", 0.6)]),       # Jihlava: plochy z územního plánu (Kraj Vysočina)
     "exekuce-insolvence": ((16.5700, 49.2040, 16.5800, 49.2090), [(RUIAN, "show:5,3", 0.9)]),  # Brno-Žabovřesky, katastrální mapa (celá ČR)
     "zaplavova-uzemi-cr": ((17.695, 50.082, 17.725, 50.0945), [(VUV, "show:13,11", 0.7)]),     # Krnov, řeka Opava (povodeň 2024): stoletá voda, aktivní zóna
+    "hlukova-mapa-cr": ((15.995, 49.349, 16.025, 49.3615), [(HLUK_CR, None, 0.6)]),          # Velké Meziříčí: D1 a průtah městem, hluková mapa MZd 2022
 }
 
 
