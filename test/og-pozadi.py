@@ -35,6 +35,7 @@ POZADI = {
     "exekuce-insolvence": ((16.5700, 49.2040, 16.5800, 49.2090), [(RUIAN, "show:5,3", 0.9)]),  # Brno-Žabovřesky, katastrální mapa (celá ČR)
     "zaplavova-uzemi-cr": ((17.695, 50.082, 17.725, 50.0945), [(VUV, "show:13,11", 0.7)]),     # Krnov, řeka Opava (povodeň 2024): stoletá voda, aktivní zóna
     "hlukova-mapa-cr": ((15.995, 49.349, 16.025, 49.3615), [(HLUK_CR, None, 0.6)]),          # Velké Meziříčí: D1 a průtah městem, hluková mapa MZd 2022
+    "plomba-v-katastru": ((13.373, 49.744, 13.383, 49.749), [(RUIAN, "show:5,3", 0.9)]),     # Plzeň, náměstí Republiky: katastrální mapa
 }
 
 
